@@ -29,6 +29,15 @@ npm start
 
 Open http://localhost:3000 (beheer: http://localhost:3000/admin.html).
 
+## Testen
+
+```bash
+npm test
+```
+
+- `test/slots.test.js` test de berekening van vrije tijden (openingstijden, pauze, overlap, minimale boektijd).
+- `test/api.test.js` start de server met een lege tijdelijke database en test boeken, dubbel boeken, annuleren, inloggen en de rate limit.
+
 ## E-mail instellen
 
 Vul de SMTP-gegevens in `.env` in. Zonder SMTP worden mails alleen gelogd (zichtbaar in Beheer → Instellingen & mail).
