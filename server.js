@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { db, getSetting, setSetting, allSettings } from './db.js';
 import * as mail from './mailer.js';
+import { computeSlots, toMin, fromMin } from './slots.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -38,8 +39,6 @@ app.use(['/api/appointments', '/api/subscriptions'], postOnly(rateLimit({ window
 app.use('/api', rateLimit({ windowMs: MINUTE, max: 300 }));
 
 // ---------- hulpfuncties ----------
-const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-const fromMin = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const localDate = (d = new Date()) => d.toLocaleDateString('sv-SE');
 const addDays = (date, n) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + n); return localDate(d); };
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -58,31 +57,19 @@ function availableSlots(date, duration, { ignoreId = null, publicView = true } =
   if (publicView && date > addDays(today, getSetting('days_ahead'))) return [];
   if (db.prepare('SELECT 1 FROM closed_days WHERE date = ?').get(date)) return [];
 
-  const day = getSetting('schedule')[new Date(`${date}T12:00:00`).getDay()];
-  if (!day || day.closed || !day.open || !day.close) return [];
-
-  const interval = Math.max(5, Number(getSetting('slot_interval')) || 15);
-  const open = toMin(day.open);
-  const close = toMin(day.close);
   const busy = db.prepare(`SELECT start, end FROM appointments WHERE date = ? AND status != 'cancelled' AND id IS NOT ?`)
-    .all(date, ignoreId)
-    .map((a) => [toMin(a.start), toMin(a.end)]);
-  if (day.breakStart && day.breakEnd) busy.push([toMin(day.breakStart), toMin(day.breakEnd)]);
+    .all(date, ignoreId);
+  const now = new Date();
+  const notice = publicView ? Number(getSetting('min_notice_minutes')) || 0 : 0;
+  const earliest = date === today ? now.getHours() * 60 + now.getMinutes() + notice : 0;
 
-  let earliest = 0;
-  if (date === today) {
-    const now = new Date();
-    earliest = now.getHours() * 60 + now.getMinutes() + (publicView ? Number(getSetting('min_notice_minutes')) || 0 : 0);
-  }
-
-  const slots = [];
-  for (let s = open; s + duration <= close; s += interval) {
-    if (s < earliest) continue;
-    const e = s + duration;
-    if (busy.some(([bs, be]) => s < be && e > bs)) continue;
-    slots.push(fromMin(s));
-  }
-  return slots;
+  return computeSlots({
+    day: getSetting('schedule')[new Date(`${date}T12:00:00`).getDay()],
+    duration,
+    interval: getSetting('slot_interval'),
+    busy,
+    earliest,
+  });
 }
 
 function hasConflict(date, start, end, ignoreId = null) {
