@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Afspraak maken</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo" data-shop-name>Kapsalon</a>
+      <nav class="nav">
+        <a href="#boeken">Afspraak maken</a>
+        <a href="#abonnementen">Abonnementen</a>
+        <a href="#contact">Openingstijden</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="container">
+      <h1>Strak geknipt, <span style="color:var(--gold)">zonder wachten</span></h1>
+      <p>Kies je behandeling, pak een tijd die jou uitkomt en ontvang direct een bevestiging per mail.</p>
+      <a href="#boeken" class="btn btn-primary">Plan je afspraak</a>
+    </div>
+  </div>
+
+  <section id="boeken">
+    <div class="container">
+      <h2>Afspraak maken</h2>
+      <div class="steps">
+        <span class="step-pill active" data-pill="1">1. Behandeling</span>
+        <span class="step-pill" data-pill="2">2. Datum &amp; tijd</span>
+        <span class="step-pill" data-pill="3">3. Gegevens</span>
+      </div>
+
+      <div id="booking">
+        <div id="step-service">
+          <div class="cards" id="services"></div>
+        </div>
+
+        <div id="step-date" class="hidden">
+          <h3 class="step-title">Kies een dag</h3>
+          <div class="dates" id="dates"></div>
+          <h3 class="step-title">Kies een tijd</h3>
+          <div id="slots-wrap"><p class="muted">Kies eerst een dag.</p></div>
+        </div>
+
+        <div id="step-details" class="hidden">
+          <h3 class="step-title">Jouw gegevens</h3>
+          <div class="grid-2" style="align-items:start">
+            <form id="details-form" class="card" novalidate>
+              <div class="field"><label for="f-name">Naam *</label><input id="f-name" name="name" autocomplete="name" required></div>
+              <div class="field"><label for="f-email">E-mail *</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
+              <div class="field"><label for="f-phone">Telefoon</label><input id="f-phone" name="phone" type="tel" autocomplete="tel"></div>
+              <div class="field"><label for="f-note">Opmerking</label><textarea id="f-note" name="note" rows="2" placeholder="Bijv. wensen voor je kapsel"></textarea></div>
+              <div id="form-error" class="alert alert-error hidden"></div>
+              <button class="btn btn-primary" type="submit" style="width:100%">Afspraak bevestigen</button>
+            </form>
+            <div class="card">
+              <h3 style="font-family:inherit;font-size:1rem">Overzicht</h3>
+              <div class="summary" id="summary"></div>
+              <button class="btn btn-ghost btn-sm" type="button" id="change-btn">Wijzigen</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="booking-done" class="card success hidden">
+        <div class="icon">✓</div>
+        <h2>Je afspraak staat!</h2>
+        <p id="done-text" class="muted"></p>
+        <p class="muted">Je ontvangt een bevestiging per e-mail met een link om je afspraak te annuleren, en een herinnering vlak voor je afspraak.</p>
+        <button class="btn btn-ghost" onclick="location.reload()">Nog een afspraak maken</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="abonnementen" style="background:var(--panel)">
+    <div class="container">
+      <h2>Abonnementen</h2>
+      <p class="muted">Altijd fris voor een vast bedrag per maand. Volledig optioneel en maandelijks opzegbaar.</p>
+      <div class="cards" id="plans" style="margin-top:20px"></div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="container grid-2" style="gap:32px">
+      <div>
+        <h2>Openingstijden</h2>
+        <table class="hours" id="hours"></table>
+      </div>
+      <div>
+        <h2>Contact</h2>
+        <p><span data-address></span><br><span data-phone></span></p>
+      </div>
+    </div>
+  </section>
+
+  <footer><div class="container">© <span id="year"></span> <span data-shop-name></span> · <a href="admin.html">Beheer</a></div></footer>
+
+  <dialog id="plan-dialog">
+    <form id="plan-form" novalidate>
+      <h2 id="plan-title">Abonnement aanvragen</h2>
+      <p class="muted" id="plan-desc"></p>
+      <div class="field"><label for="p-name">Naam *</label><input id="p-name" name="name" required></div>
+      <div class="field"><label for="p-email">E-mail *</label><input id="p-email" name="email" type="email" required></div>
+      <div class="field"><label for="p-phone">Telefoon</label><input id="p-phone" name="phone" type="tel"></div>
+      <div id="plan-error" class="alert alert-error hidden"></div>
+      <div id="plan-ok" class="alert alert-ok hidden">Bedankt! We hebben je aanvraag ontvangen en nemen snel contact met je op.</div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-close>Sluiten</button>
+        <button type="submit" class="btn btn-primary" id="plan-submit">Aanvragen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="booking.js"></script>
+</body>
+</html>

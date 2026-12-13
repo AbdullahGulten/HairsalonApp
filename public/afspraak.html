@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mijn afspraak</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header"><div class="container"><a href="/" class="logo">← Terug naar de site</a></div></header>
+  <section>
+    <div class="container" style="max-width:520px">
+      <div class="card" id="box"><p class="muted">Afspraak laden…</p></div>
+    </div>
+  </section>
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const token = new URLSearchParams(location.search).get('token');
+    const box = document.getElementById('box');
+    const STATUS = { confirmed: 'Bevestigd', cancelled: 'Geannuleerd', completed: 'Afgerond', no_show: 'Niet verschenen' };
+
+    function render(a, msg) {
+      const date = new Date(`${a.date}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const canCancel = a.status === 'confirmed' && new Date(`${a.date}T${a.start}`) > new Date();
+      box.innerHTML = `
+        <h2>Mijn afspraak</h2>
+        ${msg ? `<div class="alert alert-ok">${esc(msg)}</div>` : ''}
+        <div class="summary">
+          <div><span class="muted">Naam</span><span>${esc(a.name)}</span></div>
+          <div><span class="muted">Behandeling</span><span>${esc(a.service_name)}</span></div>
+          <div><span class="muted">Datum</span><span>${date[0].toUpperCase() + date.slice(1)}</span></div>
+          <div><span class="muted">Tijd</span><span>${a.start} – ${a.end}</span></div>
+          <div><span class="muted">Status</span><span>${STATUS[a.status] || a.status}</span></div>
+        </div>
+        ${canCancel ? '<button class="btn btn-danger" id="cancel">Afspraak annuleren</button>' : '<a class="btn btn-primary" href="/#boeken">Nieuwe afspraak maken</a>'}
+        <div id="err" class="alert alert-error hidden"></div>`;
+      document.getElementById('cancel')?.addEventListener('click', cancel);
+    }
+
+    async function cancel() {
+      if (!confirm('Weet je zeker dat je deze afspraak wilt annuleren?')) return;
+      const res = await fetch(`/api/appointments/${encodeURIComponent(token)}/cancel`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) { const e = document.getElementById('err'); e.textContent = data.error; e.classList.remove('hidden'); return; }
+      render(data, 'Je afspraak is geannuleerd. Je ontvangt een bevestiging per mail.');
+    }
+
+    (async () => {
+      if (!token) { box.innerHTML = '<p>Geen afspraak opgegeven.</p>'; return; }
+      const res = await fetch(`/api/appointments/${encodeURIComponent(token)}`);
+      const data = await res.json();
+      if (!res.ok) { box.innerHTML = `<div class="alert alert-error">${esc(data.error)}</div>`; return; }
+      render(data);
+    })();
+  </script>
+</body>
+</html>

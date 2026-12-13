@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Beheer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 24px; overflow-x: auto; }
+    .tab { background: none; border: none; color: var(--muted); padding: 12px 14px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+    .toolbar { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar .field { margin: 0; }
+    table.list { width: 100%; border-collapse: collapse; font-size: .93rem; }
+    table.list th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); }
+    table.list td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    table.list td.actions { text-align: right; white-space: nowrap; }
+    .table-wrap { overflow-x: auto; }
+    .day-head { margin: 24px 0 8px; font-size: 1rem; font-family: inherit; color: var(--gold); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--panel-2); color: var(--muted); }
+    .badge.confirmed, .badge.actief, .badge.verzonden { background: #1d3325; color: var(--ok); }
+    .badge.cancelled, .badge.gestopt, .badge.mislukt { background: #3a1f1c; color: var(--danger); }
+    .badge.aangevraagd, .badge.sub { background: #2a2418; color: var(--gold); }
+    tr.is-cancelled td { opacity: .5; }
+    .sched-row { display: grid; grid-template-columns: 110px 90px repeat(4, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .sched-row input[type=time] { padding: 6px 8px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat .num { font-size: 1.6rem; font-weight: 700; color: var(--gold); }
+    @media (max-width: 720px) { .sched-row { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a href="/" class="logo">Beheer</a>
+      <button id="logout" class="btn btn-ghost btn-sm hidden">Uitloggen</button>
+    </div>
+  </header>
+
+  <section id="login-view" class="hidden">
+    <div class="container" style="max-width:380px">
+      <form id="login-form" class="card">
+        <h2>Inloggen</h2>
+        <div class="field"><label for="pw">Wachtwoord</label><input id="pw" type="password" autocomplete="current-password" required></div>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button class="btn btn-primary" style="width:100%">Inloggen</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="app-view" class="hidden" style="padding-top:24px">
+    <div class="container">
+      <div id="mail-warning" class="alert alert-error hidden">
+        Mail is nog niet ingesteld: e-mails worden alleen gelogd en niet echt verstuurd. Vul de SMTP-gegevens in het <code>.env</code>-bestand in.
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="appointments">Afspraken</button>
+        <button class="tab" data-tab="services">Behandelingen</button>
+        <button class="tab" data-tab="schedule">Tijdvakken</button>
+        <button class="tab" data-tab="subscriptions">Abonnementen</button>
+        <button class="tab" data-tab="settings">Instellingen &amp; mail</button>
+      </nav>
+
+      <!-- AFSPRAKEN -->
+      <div data-panel="appointments">
+        <div class="stats" id="stats"></div>
+        <div class="toolbar">
+          <div class="field"><label>Van</label><input type="date" id="a-from"></div>
+          <div class="field"><label>Tot en met</label><input type="date" id="a-to"></div>
+          <div class="field"><label>Status</label>
+            <select id="a-status"><option value="">Alle actieve</option><option value="all">Alles (incl. geannuleerd)</option></select>
+          </div>
+          <button class="btn btn-ghost" id="a-today">Vandaag</button>
+          <button class="btn btn-ghost" id="a-week">Komende 7 dagen</button>
+          <span style="flex:1"></span>
+          <button class="btn btn-primary" id="a-new">+ Nieuwe afspraak</button>
+        </div>
+        <div id="appointments"></div>
+      </div>
+
+      <!-- BEHANDELINGEN -->
+      <div data-panel="services" class="hidden">
+        <div class="toolbar"><p class="muted" style="margin:0;flex:1">Deze behandelingen kunnen klanten kiezen bij het boeken. De duur bepaalt hoeveel tijd er wordt ingepland.</p>
+          <button class="btn btn-primary" id="s-new">+ Behandeling</button></div>
+        <div class="table-wrap"><table class="list" id="services"></table></div>
+      </div>
+
+      <!-- TIJDVAKKEN -->
+      <div data-panel="schedule" class="hidden">
+        <div class="grid-2" style="align-items:start;gap:20px">
+          <div class="card">
+            <h3>Openingstijden per dag</h3>
+            <div id="schedule"></div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:20px">
+              <h3>Tijdvakken</h3>
+              <div class="field"><label>Interval tussen starttijden (minuten)</label>
+                <select id="slot-interval"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>45</option><option>60</option></select></div>
+              <div class="field"><label>Hoeveel dagen vooruit kunnen klanten boeken?</label><input type="number" id="days-ahead" min="1" max="365"></div>
+              <div class="field"><label>Minimaal van tevoren boeken (minuten)</label><input type="number" id="min-notice" min="0" step="15"></div>
+              <button class="btn btn-primary" id="save-schedule">Opslaan</button>
+              <div id="schedule-msg" class="alert hidden"></div>
+            </div>
+            <div class="card">
+              <h3>Gesloten dagen (vakantie, feestdagen)</h3>
+              <div class="toolbar">
+                <div class="field"><label>Datum</label><input type="date" id="closed-date"></div>
+                <div class="field" style="flex:1"><label>Reden</label><input id="closed-reason" placeholder="Bijv. vakantie"></div>
+                <button class="btn btn-ghost" id="add-closed">Toevoegen</button>
+              </div>
+              <table class="list" id="closed-days"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABONNEMENTEN -->
+      <div data-panel="subscriptions" class="hidden">
+        <div class="toolbar"><h3 style="margin:0;flex:1">Abonnementsvormen</h3><button class="btn btn-primary" id="p-new">+ Abonnement</button></div>
+        <div class="table-wrap"><table class="list" id="plans"></table></div>
+        <h3 style="margin-top:32px">Abonnees</h3>
+        <div class="table-wrap"><table class="list" id="subscribers"></table></div>
+      </div>
+
+      <!-- INSTELLINGEN -->
+      <div data-panel="settings" class="hidden">
+        <div class="grid-2" style="align-items:start;gap:20px">
+          <form class="card" id="settings-form">
+            <h3>Salongegevens</h3>
+            <div class="field"><label>Naam kapsalon</label><input name="shop_name"></div>
+            <div class="field"><label>Adres</label><input name="address"></div>
+            <div class="field"><label>Telefoon</label><input name="phone"></div>
+            <div class="field"><label>Jouw e-mail (meldingen van nieuwe afspraken/annuleringen)</label><input name="barber_email" type="email"></div>
+            <div class="field"><label>Herinnering sturen … uur voor de afspraak (0 = uit)</label><input name="reminder_hours" type="number" min="0" max="168"></div>
+            <button class="btn btn-primary">Opslaan</button>
+            <div id="settings-msg" class="alert hidden"></div>
+          </form>
+          <div class="card">
+            <h3>Mail</h3>
+            <div class="toolbar">
+              <div class="field" style="flex:1"><label>Testmail sturen naar</label><input id="test-to" type="email"></div>
+              <button class="btn btn-ghost" id="test-mail">Versturen</button>
+            </div>
+            <h3 style="font-size:1rem;font-family:inherit;margin-top:16px">Laatst verstuurde mails</h3>
+            <div class="table-wrap"><table class="list" id="mail-log"></table></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- dialoog afspraak -->
+  <dialog id="appt-dialog">
+    <form id="appt-form" novalidate>
+      <h2 id="appt-title">Afspraak</h2>
+      <div class="field"><label>Behandeling</label><select name="service_id" id="appt-service" required></select></div>
+      <div class="grid-2">
+        <div class="field"><label>Datum</label><input type="date" name="date" id="appt-date" required></div>
+        <div class="field"><label>Starttijd</label><input type="time" name="start" id="appt-start" step="300" required></div>
+      </div>
+      <div class="field"><label>Vrije tijden op deze dag</label><div id="appt-slots" class="muted" style="font-size:.85rem">–</div></div>
+      <div class="grid-2">
+        <div class="field"><label>Duur (min)</label><input type="number" name="duration" id="appt-duration" min="5"></div>
+        <div class="field"><label>Prijs (€)</label><input type="number" name="price" id="appt-price" step="0.5" min="0"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Naam klant</label><input name="name" required></div>
+        <div class="field"><label>E-mail klant</label><input name="email" type="email" required></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Telefoon</label><input name="phone"></div>
+        <div class="field"><label>Status</label>
+          <select name="status"><option value="confirmed">Bevestigd</option><option value="completed">Afgerond</option><option value="no_show">Niet verschenen</option><option value="cancelled">Geannuleerd</option></select></div>
+      </div>
+      <div class="field"><label>Opmerking</label><textarea name="note" rows="2"></textarea></div>
+      <label class="check"><input type="checkbox" name="notify" checked> Klant op de hoogte brengen per e-mail</label>
+      <div id="appt-error" class="alert alert-error hidden"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-close>Annuleren</button>
+        <button class="btn btn-primary">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- algemene dialoog voor behandeling/abonnement -->
+  <dialog id="edit-dialog">
+    <form id="edit-form" novalidate>
+      <h2 id="edit-title"></h2>
+      <div id="edit-fields"></div>
+      <div id="edit-error" class="alert alert-error hidden"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-close>Annuleren</button>
+        <button class="btn btn-primary">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="admin.js"></script>
+</body>
+</html>
